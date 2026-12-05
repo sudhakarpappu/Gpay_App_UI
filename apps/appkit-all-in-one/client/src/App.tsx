@@ -1,161 +1,33 @@
-import { createBrowserRouter, RouterProvider, NavLink, Outlet } from 'react-router';
-import { useState } from 'react';
-import {
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  useIsMobile,
-} from '@databricks/appkit-ui/react';
-import { Menu } from 'lucide-react';
-import { AnalyticsPage } from './pages/analytics/AnalyticsPage';
-import { LakebasePage } from './pages/lakebase/LakebasePage';
-import { GeniePage } from './pages/genie/GeniePage';
-import { FilesPage } from './pages/files/FilesPage';
-import { ServingPage } from './pages/serving/ServingPage';
+import { GenieChat } from '@databricks/appkit-ui/react';
+import { useEffect, useMemo, useState } from 'react';
+import { createBrowserRouter, NavLink, Outlet, RouterProvider, useNavigate } from 'react-router';
+import { BarChart3, CheckCircle2, FileUp, FolderSearch, Home, Moon, Plus, ReceiptText, Search, Settings, ShieldCheck, Sparkles, Sun, UploadCloud, WalletCards, X } from 'lucide-react';
+import { filterExpenses, formatINR, sampleExpenses, type Expense } from './lib/expense';
 
-const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
-    isActive
-      ? 'bg-primary text-primary-foreground'
-      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-  }`;
+const nav = [{ label:'Overview', path:'/', icon:Home }, { label:'Transactions', path:'/transactions', icon:ReceiptText }, { label:'Insights', path:'/insights', icon:BarChart3 }, { label:'Ask Genie', path:'/genie', icon:Sparkles }, { label:'Reconcile', path:'/reconcile', icon:FolderSearch }];
 
-const mobileNavLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `block px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-    isActive
-      ? 'bg-primary text-primary-foreground'
-      : 'text-muted-foreground hover:bg-muted hover:text-foreground'
-  }`;
-
-type NavLinkClassFn = (props: { isActive: boolean }) => string;
-
-function NavLinks({ className, linkClass, onClick }: { className?: string; linkClass: NavLinkClassFn; onClick?: () => void }) {
-  return (
-    <nav className={className}>
-      <NavLink to="/" end className={linkClass} onClick={onClick}>
-        Home
-      </NavLink>
-      <NavLink to="/analytics" className={linkClass} onClick={onClick}>
-        Analytics
-      </NavLink>
-      <NavLink to="/lakebase" className={linkClass} onClick={onClick}>
-        Lakebase
-      </NavLink>
-      <NavLink to="/genie" className={linkClass} onClick={onClick}>
-        Genie
-      </NavLink>
-      <NavLink to="/files" className={linkClass} onClick={onClick}>
-        Files
-      </NavLink>
-      <NavLink to="/serving" className={linkClass} onClick={onClick}>
-        Serving
-      </NavLink>
-    </nav>
-  );
+function Shell() {
+  const [dark,setDark]=useState(() => localStorage.getItem('vaultglass-theme') === 'dark');
+  const [addOpen,setAddOpen]=useState(false);
+  useEffect(()=>localStorage.setItem('vaultglass-theme',dark?'dark':'light'),[dark]);
+  return <div className={`vaultglass-app ${dark?'dark':''}`}><div className="vault-shell">
+    <aside className="vault-sidebar"><div><div className="mb-8 flex items-center gap-3 px-2"><div className="grid h-9 w-9 place-items-center rounded-xl bg-[#012d1d] text-white dark:bg-[#a5d0b9] dark:text-[#0e3727]"><ShieldCheck size={20}/></div><div><b>VaultGlass</b><p className="m-0 text-xs vault-muted">Personal expenses</p></div></div><nav className="space-y-1">{nav.map(({label,path,icon:Icon})=><NavLink key={path} to={path} end={path==='/' } className={({isActive})=>`vault-nav-link ${isActive?'active':''}`}><Icon size={18}/>{label}</NavLink>)}</nav></div><div className="space-y-3"><div className="vault-card p-3 text-xs"><div className="flex items-center gap-2 font-medium"><CheckCircle2 size={15} className="text-[#276749] dark:text-[#68b58e]"/>All expenses synced</div><p className="mb-0 mt-1 vault-muted">Databricks · 2m ago</p></div><NavLink to="/settings" className={({isActive})=>`vault-nav-link ${isActive?'active':''}`}><Settings size={18}/>Settings</NavLink></div></aside>
+    <main className="vault-main"><div className="vault-page"><header className="mb-8 flex justify-end gap-2"><button className="vault-icon-button" aria-label="Search expenses"><Search size={18}/></button><button className="vault-icon-button" onClick={()=>setDark(!dark)} aria-label="Toggle color theme">{dark?<Sun size={18}/>:<Moon size={18}/>}</button><div className="grid h-10 w-10 place-items-center rounded-full bg-[#1b4332] text-xs font-semibold text-white">SU</div></header><Outlet context={{openAdd:()=>setAddOpen(true)}}/></div></main>
+    <nav className="vault-bottom-nav" aria-label="Mobile navigation">{nav.slice(0,2).map(({label,path,icon:Icon})=><NavLink key={path} to={path} end={path==='/' } className={({isActive})=>isActive?'active':''}><Icon size={19}/><span>{label}</span></NavLink>)}<button className="grid h-11 w-11 place-items-center rounded-full border-0 bg-[#012d1d] text-white dark:bg-[#a5d0b9] dark:text-[#0e3727]" onClick={()=>setAddOpen(true)} aria-label="Add expense"><Plus size={22}/></button>{nav.slice(2,4).map(({label,path,icon:Icon})=><NavLink key={path} to={path} className={({isActive})=>isActive?'active':''}><Icon size={19}/><span>{label==='Ask Genie'?'Genie':label}</span></NavLink>)}</nav>
+    {addOpen&&<AddExpense onClose={()=>setAddOpen(false)}/>}</div></div>;
 }
 
-function Layout() {
-  const isMobile = useIsMobile();
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
-
-  return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <header className="border-b px-4 md:px-6 py-3 flex items-center gap-4">
-        <h1 className="text-lg font-semibold text-foreground">appkit-all-in-one</h1>
-        {/* Desktop nav — hidden below md breakpoint */}
-        <NavLinks className="hidden md:flex gap-1" linkClass={navLinkClass} />
-        {/* Mobile nav — visible below md breakpoint */}
-        <div className="ml-auto md:hidden">
-          {/* Gate on isMobile so the portaled sheet can't linger on desktop
-              (replaces a set-state-in-effect reset). */}
-          <Sheet open={mobileNavOpen && isMobile} onOpenChange={setMobileNavOpen}>
-            <Button variant="ghost" size="icon" onClick={() => setMobileNavOpen(true)}>
-              <Menu className="h-5 w-5" />
-              <span className="sr-only">Open navigation</span>
-            </Button>
-            <SheetContent side="left">
-              <SheetHeader>
-                <SheetTitle>Navigation</SheetTitle>
-              </SheetHeader>
-              <NavLinks className="flex flex-col gap-1" linkClass={mobileNavLinkClass} onClick={() => setMobileNavOpen(false)} />
-            </SheetContent>
-          </Sheet>
-        </div>
-      </header>
-
-      <main className="flex-1 p-4 md:p-6">
-        <Outlet />
-      </main>
-    </div>
-  );
-}
-
-const router = createBrowserRouter([
-  {
-    element: <Layout />,
-    children: [
-      { path: '/', element: <HomePage /> },
-      { path: '/analytics', element: <AnalyticsPage /> },
-      { path: '/lakebase', element: <LakebasePage /> },
-      { path: '/genie', element: <GeniePage /> },
-      { path: '/files', element: <FilesPage /> },
-      { path: '/serving', element: <ServingPage /> },
-    ],
-  },
-]);
-
-export default function App() {
-  return <RouterProvider router={router} />;
-}
-
-function HomePage() {
-  return (
-    <div className="max-w-2xl mx-auto space-y-6 mt-8">
-      <div className="text-center">
-        <h2 className="text-3xl font-bold mb-2 text-foreground">
-          Welcome to your Databricks App
-        </h2>
-        <p className="text-lg text-muted-foreground">
-          Powered by Databricks AppKit
-        </p>
-      </div>
-
-      <Card className="shadow-lg">
-        <CardHeader>
-          <CardTitle>Getting Started</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <p className="text-sm text-muted-foreground">Your app is ready. Explore the resources below to continue building.</p>
-          <ul className="space-y-2 text-sm">
-            <li>
-              <a
-                href="https://github.com/databricks/appkit"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary underline underline-offset-4 hover:text-primary/80"
-              >
-                AppKit on GitHub →
-              </a>
-            </li>
-            <li>
-              <a
-                href="https://developers.databricks.com/docs/appkit/v0/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary underline underline-offset-4 hover:text-primary/80"
-              >
-                AppKit documentation →
-              </a>
-            </li>
-          </ul>
-        </CardContent>
-      </Card>
-    </div>
-  );
-}
+function AddExpense({onClose}:{onClose:()=>void}) { const [saved,setSaved]=useState(false); return <div role="dialog" aria-modal="true" aria-labelledby="add-title" className="fixed inset-0 z-50 grid place-items-center bg-black/35 p-4 backdrop-blur-sm"><div className="vault-card w-full max-w-md p-6"><div className="mb-6 flex justify-between"><div><h2 id="add-title" className="m-0 text-xl font-semibold">Add expense</h2><p className="mt-1 text-sm vault-muted">Capture an expense for your tracker.</p></div><button className="vault-icon-button h-8 w-8" onClick={onClose} aria-label="Close add expense"><X size={16}/></button></div>{saved?<div className="rounded-xl bg-[#e4ece6] p-5 text-center dark:bg-[#304d3c]"><CheckCircle2 className="mx-auto text-[#276749] dark:text-[#68b58e]"/><p className="mb-0 mt-2 font-medium">Expense ready to save</p><p className="text-sm vault-muted">Connect your write endpoint to persist it.</p></div>:<form className="space-y-4" onSubmit={e=>{e.preventDefault();setSaved(true)}}><label><span className="vault-kicker">Amount</span><input required inputMode="decimal" placeholder="₹ 0" className="vault-input mt-1 text-lg font-semibold"/></label><label><span className="vault-kicker">Merchant</span><input required placeholder="Swiggy, Amazon, Uber…" className="vault-input mt-1"/></label><div className="grid grid-cols-2 gap-3"><label><span className="vault-kicker">Category</span><select className="vault-input mt-1"><option>Food</option><option>Travel</option><option>Shopping</option><option>Bills</option></select></label><label><span className="vault-kicker">Source</span><select className="vault-input mt-1"><option>Manual</option><option>GPay</option><option>SMS</option><option>Statement</option></select></label></div><label><span className="vault-kicker">Reason</span><input placeholder="What was this for?" className="vault-input mt-1"/></label><button className="vault-button w-full"><Plus size={17}/>Save expense</button></form>}</div></div> }
+function Header({title,description,action}:{title:string;description:string;action?:React.ReactNode}) {return <div className="mb-7 flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><h1 className="m-0 text-3xl font-semibold tracking-tight sm:text-4xl">{title}</h1><p className="mt-2 max-w-2xl text-sm vault-muted">{description}</p></div>{action}</div>}
+function Metric({label,value,note,icon:Icon,gold=false}:{label:string;value:string;note:string;icon:typeof WalletCards;gold?:boolean}) {return <article className="vault-card p-5"><div className="flex justify-between"><div><p className="vault-kicker m-0">{label}</p><p className="vault-amount mb-0 mt-2 text-3xl font-semibold">{value}</p><p className="mb-0 mt-2 text-xs vault-muted">{note}</p></div><div className={`h-fit rounded-xl p-3 ${gold?'bg-[#f5ebd9] text-[#9d681b] dark:bg-[#533600] dark:text-[#f2be72]':'bg-[#e4ece6] text-[#276749] dark:bg-[#304d3c] dark:text-[#a5d0b9]'}`}><Icon size={21}/></div></div></article>}
+function Trend(){return <div className="h-56"><svg viewBox="0 0 720 230" className="h-full w-full" aria-label="30 day spending trend" role="img"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop stopColor="#476553" stopOpacity=".32"/><stop offset="1" stopColor="#476553" stopOpacity="0"/></linearGradient></defs><path d="M20 175L100 152L180 164L260 104L340 135L420 72L500 114L580 60L700 92L700 215L20 215Z" fill="url(#fill)"/><path d="M20 175L100 152L180 164L260 104L340 135L420 72L500 114L580 60L700 92" fill="none" stroke="#012d1d" strokeWidth="4" strokeLinecap="round"/></svg></div>}
+function Categories(){const rows=[['Food',7480,31],['Bills',5240,22],['Shopping',4200,17],['Travel',3140,13]];return <article className="vault-card p-6"><h2 className="m-0 text-lg font-semibold">Where your money went</h2><p className="mt-1 text-sm vault-muted">Category mix this month.</p><div className="mt-6 space-y-5">{rows.map(([name,amount,share])=><div key={String(name)}><div className="mb-2 flex justify-between text-sm"><span className="font-medium">{name}</span><span className="vault-muted">{formatINR(Number(amount))} · {share}%</span></div><div className="h-2 overflow-hidden rounded-full bg-[#e4ece6] dark:bg-[#304d3c]"><div className="h-full rounded-full bg-[#476553] dark:bg-[#a5d0b9]" style={{width:`${share}%`}}/></div></div>)}</div></article>}
+function Recent(){const go=useNavigate();return <article className="vault-card p-6"><div className="flex justify-between"><div><h2 className="m-0 text-lg font-semibold">Recent transactions</h2><p className="mt-1 text-sm vault-muted">Latest confirmed expenses.</p></div><button className="border-0 bg-transparent text-sm font-semibold text-[#012d1d] dark:text-[#a5d0b9]" onClick={()=>go('/transactions')}>View all</button></div><div className="mt-4 divide-y divide-[#c1c8c2]/50 dark:divide-[#414844]">{sampleExpenses.slice(0,5).map(x=><div key={x.id} className="flex justify-between gap-3 py-3"><div className="min-w-0"><b className="text-sm">{x.merchant}</b><p className="m-0 mt-1 truncate text-xs vault-muted">{x.category} · {x.source}</p></div><div className="shrink-0 text-right"><b className="vault-amount text-sm">{formatINR(x.amount)}</b><p className="m-0 mt-1 text-xs vault-muted">{new Date(x.date).toLocaleDateString('en-IN',{month:'short',day:'numeric'})}</p></div></div>)}</div></article>}
+function Overview(){const go=useNavigate();return <><Header title="Good evening, Sudhakar" description="Here is a calm view of what has moved through your day." action={<button className="vault-button" onClick={()=>go('/genie')}><Sparkles size={17}/>Ask Genie</button>}/><section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric label="This month" value={formatINR(24860)} note="8.4% more than November" icon={WalletCards}/><Metric label="Transactions" value="42" note="4 captured this week" icon={ReceiptText}/><Metric label="Average expense" value={formatINR(592)} note="Across confirmed expenses" icon={BarChart3}/><Metric label="Top category" value="Food" note={`${formatINR(7480)} this month`} icon={Sparkles} gold/></section><section className="mt-5 grid gap-5 xl:grid-cols-[1.7fr_1fr]"><article className="vault-card p-6"><h2 className="m-0 text-lg font-semibold">Spending rhythm</h2><p className="mt-1 text-sm vault-muted">Confirmed expenses over the last 30 days.</p><Trend/></article><article className="vault-card p-6"><Sparkles size={18} className="text-[#b88a44]"/><h2 className="mt-3 text-lg font-semibold">Your spending insight</h2><p className="text-lg leading-7">Food spending is <b>18% higher</b> than last month, mainly driven by Swiggy and Zomato.</p><p className="text-sm vault-muted">Based on confirmed expenses from 1–5 December.</p><button className="mt-4 border-0 bg-transparent text-sm font-semibold text-[#012d1d] dark:text-[#a5d0b9]" onClick={()=>go('/genie')}>Explore with Genie →</button></article></section><section className="mt-5 grid gap-5 lg:grid-cols-2"><Categories/><Recent/></section></>}
+function Transactions(){const [query,setQuery]=useState('');const [cat,setCat]=useState('All');const [selected,setSelected]=useState<Expense|null>(null);const rows=useMemo(()=>filterExpenses(sampleExpenses,query).filter(x=>cat==='All'||x.category===cat),[query,cat]);return <><Header title="Transactions" description="Search, filter, and inspect every expense captured in your tracker."/><div className="vault-card mb-5 flex flex-col gap-3 p-4 sm:flex-row"><label className="relative flex-1"><Search className="absolute left-3 top-3 text-[#59645d]" size={17}/><input className="vault-input pl-10" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search merchant, category, or reason"/></label><select className="vault-input sm:w-48" value={cat} onChange={e=>setCat(e.target.value)}>{['All','Food','Travel','Shopping','Bills','Groceries'].map(x=><option key={x}>{x}</option>)}</select></div><div className="vault-card overflow-hidden"><div className="overflow-x-auto"><table className="vault-table"><thead><tr><th>Merchant</th><th>Category</th><th className="hidden md:table-cell">Reason</th><th>Source</th><th>Date</th><th className="text-right">Amount</th></tr></thead><tbody>{rows.map(x=><tr key={x.id} onClick={()=>setSelected(x)} className="cursor-pointer hover:bg-[#f1f5ec] dark:hover:bg-[#262b26]"><td className="font-semibold">{x.merchant}</td><td><span className="vault-badge">{x.category}</span></td><td className="hidden max-w-56 truncate md:table-cell vault-muted">{x.reason}</td><td className="vault-muted">{x.source}</td><td className="vault-muted">{new Date(x.date).toLocaleDateString('en-IN',{month:'short',day:'numeric'})}</td><td className="vault-amount text-right font-semibold">{formatINR(x.amount)}</td></tr>)}</tbody></table></div></div>{!rows.length&&<p className="p-10 text-center vault-muted">No matching expenses. Try another search.</p>}{selected&&<div className="fixed inset-0 z-40 flex justify-end bg-black/25 p-4" onClick={()=>setSelected(null)}><aside className="vault-card h-full w-full max-w-md p-6" onClick={e=>e.stopPropagation()}><div className="flex justify-between"><div><p className="vault-kicker">Transaction details</p><h2 className="m-0 text-2xl">{selected.merchant}</h2></div><button onClick={()=>setSelected(null)} className="vault-icon-button" aria-label="Close details"><X size={17}/></button></div><p className="vault-amount mt-8 text-4xl font-semibold">{formatINR(selected.amount)}</p><dl className="mt-8 space-y-4 text-sm">{[['Category',selected.category],['Reason',selected.reason],['Source',selected.source],['Date',selected.date]].map(([a,b])=><div key={a} className="flex justify-between border-b border-[#c1c8c2]/50 pb-3 dark:border-[#414844]"><dt className="vault-muted">{a}</dt><dd className="font-medium">{b}</dd></div>)}</dl></aside></div>}</>}
+function Insights(){const [range,setRange]=useState('30 days');return <><Header title="Spending insights" description="Patterns worth noticing, grounded in your confirmed expense data." action={<div className="flex rounded-xl bg-[#e4ece6] p-1 dark:bg-[#304d3c]">{['7 days','30 days','90 days'].map(x=><button key={x} onClick={()=>setRange(x)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${range===x?'bg-[#012d1d] text-white dark:bg-[#a5d0b9] dark:text-[#0e3727]':'vault-muted'}`}>{x}</button>)}</div>}/><section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Total spent" value={formatINR(24860)} note={`Across ${range}`} icon={WalletCards}/><Metric label="Largest expense" value={formatINR(2840)} note="BESCOM · 2 Dec" icon={ReceiptText}/><Metric label="Frequent merchant" value="Swiggy" note="9 confirmed expenses" icon={BarChart3}/><Metric label="Genie insight" value="+18%" note="Food vs last month" icon={Sparkles} gold/></section><section className="mt-5 grid gap-5 xl:grid-cols-[1.6fr_1fr]"><article className="vault-card p-6"><h2 className="m-0 text-lg font-semibold">Spending trend</h2><p className="mt-1 text-sm vault-muted">A steady view of your daily outflow.</p><Trend/></article><Categories/></section><section className="mt-5 grid gap-4 md:grid-cols-3">{['Weekend spending is 24% higher than weekdays.','Dining represents 31% of expenses this month.','You made 8 purchases with Amazon this month.'].map(text=><article key={text} className="vault-card p-5"><Sparkles size={18} className="text-[#b88a44]"/><p className="mt-4 font-medium leading-6">{text}</p><button className="border-0 bg-transparent text-sm font-semibold text-[#012d1d] dark:text-[#a5d0b9]">Explore with Genie →</button></article>)}</section></>}
+function Genie(){return <><Header title="Ask anything about your spending" description="Genie turns questions about your approved expense data into clear, traceable answers."/><div className="grid gap-5 xl:grid-cols-[.9fr_1.6fr]"><aside className="vault-card p-6"><div className="flex items-center gap-2"><Sparkles size={18} className="text-[#b88a44]"/><b>Try asking</b></div><div className="mt-5 space-y-2">{['How much did I spend this month?','What were my top categories last month?','Where did I spend the most in the last 30 days?','Compare this month with last month.'].map(x=><button key={x} className="w-full rounded-xl border border-[#c1c8c2]/70 bg-transparent p-3 text-left text-sm dark:border-[#414844]">{x}</button>)}</div><p className="mt-6 text-xs vault-muted">Genie uses only the expense data you approved for this application.</p></aside><article className="vault-card min-h-[600px] overflow-hidden"><GenieChat alias="default"/></article></div></>}
+function Reconcile(){const [uploaded,setUploaded]=useState(false);return <><Header title="Reconcile statement" description="Compare a bank statement with expenses in your tracker, then review anything that needs attention."/><section className="grid gap-5 lg:grid-cols-[1.2fr_.8fr]"><article className="vault-card p-6"><div className="grid min-h-72 place-items-center rounded-2xl border-2 border-dashed border-[#c1c8c2] dark:border-[#414844]"><div className="text-center">{uploaded?<CheckCircle2 className="mx-auto text-[#276749] dark:text-[#68b58e]" size={32}/>:<UploadCloud className="mx-auto text-[#476553] dark:text-[#a5d0b9]" size={32}/>}<h2 className="mb-0 mt-4 font-semibold">{uploaded?'Statement ready to review':'Upload a bank statement'}</h2><p className="mt-2 text-sm vault-muted">{uploaded?'December-statement.csv · 42 rows found':'Drop a CSV here or choose a file from your device.'}</p>{!uploaded&&<button className="vault-button mt-4" onClick={()=>setUploaded(true)}><FileUp size={17}/>Choose statement</button>}</div></div></article><article className="vault-card p-6"><h2 className="m-0 text-lg font-semibold">Reconciliation summary</h2><div className="mt-5 space-y-3">{[['38','Matched transactions'],['3','Need review'],['1','Missing from tracker']].map(([n,l])=><div key={l} className="flex justify-between rounded-xl bg-[#f1f5ec] p-4 dark:bg-[#262b26]"><span className="text-sm vault-muted">{l}</span><b className="text-xl">{n}</b></div>)}</div><p className="text-xs vault-muted">Matches are suggestions. You remain in control of each accepted record.</p></article></section></>}
+function SettingsPage(){return <><Header title="Settings" description="Control appearance, connection status, and privacy details for VaultGlass."/><div className="grid gap-5 lg:grid-cols-2"><article className="vault-card p-6"><h2 className="m-0 font-semibold">Databricks sync</h2><div className="mt-5 flex gap-3 rounded-xl bg-[#e4ece6] p-4 dark:bg-[#304d3c]"><CheckCircle2 className="text-[#276749] dark:text-[#68b58e]"/><div><b className="text-sm">All expenses synced</b><p className="m-0 text-xs vault-muted">Last refreshed 2 minutes ago</p></div></div></article><article className="vault-card p-6"><h2 className="m-0 font-semibold">Data and privacy</h2><p className="mt-3 text-sm leading-6 vault-muted">Your dashboard reads only the Databricks resources granted to this app. Sensitive credentials are never shown here.</p></article></div></>}
+const router=createBrowserRouter([{element:<Shell/>,children:[{path:'/',element:<Overview/>},{path:'/transactions',element:<Transactions/>},{path:'/insights',element:<Insights/>},{path:'/genie',element:<Genie/>},{path:'/reconcile',element:<Reconcile/>},{path:'/settings',element:<SettingsPage/>}]}]);
+export default function App(){return <RouterProvider router={router}/>}
